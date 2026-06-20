@@ -92,28 +92,44 @@ class MongoDBHandler:
     }
 
     @classmethod
-    async def init(cls, uri: str, db_name: str) -> None:
+    async def init(cls, uri: str, db_name: Optional[str] = None) -> None:
         """
         Initialize the MongoDB connection with connection pooling and error handling.
         
         Args:
-            uri (str): MongoDB connection URI
-            db_name (str): Name of the database to use
+            uri (str): MongoDB connection URI (can include database name)
+            db_name (str, optional): Name of the database to use. If not provided, 
+                                    will be extracted from URI or default to 'vocard'
             
         Raises:
             ConnectionError: If unable to connect to MongoDB
             Exception: For other initialization errors
         """
-        if not uri or not db_name:
-            logger.error("MongoDB initialization failed: URI or database name is missing.")
-            raise ValueError("Both URI and database name must be provided.")
+        if not uri:
+            logger.error("MongoDB initialization failed: URI is missing.")
+            raise ValueError("MongoDB URI must be provided.")
 
         async with cls._lock:
             if cls._client is not None:
                 logger.warning("MongoDB client is already initialized. Skipping reinitialization.")
                 return
 
-            logger.debug("Initializing MongoDB client with URI: %s and DB name: %s", uri, db_name)
+            # Extract database name from URI if not provided
+            if not db_name:
+                # Try to extract from URI path (e.g., mongodb://host/dbname)
+                try:
+                    from urllib.parse import urlparse
+                    parsed = urlparse(uri)
+                    db_name = parsed.path.lstrip('/').split('?')[0] if parsed.path and parsed.path != '/' else None
+                except Exception:
+                    pass
+                
+                # Default to 'vocard' if still not found
+                if not db_name:
+                    db_name = 'vocard'
+                    logger.warning("No database name provided or found in URI, using default: 'vocard'")
+
+            logger.debug("Initializing MongoDB client with URI and DB name: %s", db_name)
 
             try:
                 cls._client = AsyncIOMotorClient(

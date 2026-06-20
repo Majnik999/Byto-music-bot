@@ -107,7 +107,15 @@ class Vocard(commands.Bot):
 
     async def setup_hook(self) -> None:
         # Connecting to MongoDB
-        await MongoDBHandler.init(bot_config.mongodb_url, bot_config.mongodb_name)
+        # Support both mongodb_uri (full URI) and mongodb_url + mongodb_name (separate)
+        if bot_config.mongodb_uri:
+            # Use full URI (includes auth and database name)
+            await MongoDBHandler.init(bot_config.mongodb_uri, bot_config.mongodb_name)
+        elif bot_config.mongodb_url:
+            # Legacy support for separate URL and database name
+            await MongoDBHandler.init(bot_config.mongodb_url, bot_config.mongodb_name)
+        else:
+            raise ValueError("MongoDB configuration missing: provide either 'mongodb_uri' or 'mongodb_url' and 'mongodb_name'")
 
         # Set translator
         await self.tree.set_translator(Translator())

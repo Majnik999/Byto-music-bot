@@ -376,6 +376,10 @@ class Lyrics(ControlButton):
         )
         
     async def callback(self, interaction: discord.Interaction):
+        # Check if lyrics feature is enabled
+        if not Config().lyrics_enabled:
+            return await self.send(interaction, "lyrics.disabled", ephemeral=True)
+            
         from . import LyricsView
         if not self.player or not self.player.is_playing:
             return await self.send(interaction, "player.errors.noTrackPlaying", ephemeral=True)

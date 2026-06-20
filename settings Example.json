@@ -1,9 +1,8 @@
 {
     "token": "YOUR_BOT_TOKEN",
     "client_id": "YOUR_BOT_CLIENT_ID",
-    "genius_token": "YOUR_GENIUS_TOKEN",
-    "mongodb_url": "YOUR_MONGODB_URL",
-    "mongodb_name": "YOUR_MONGODB_DB_NAME",
+    "mongodb_uri": "mongodb+srv://username:password@cluster.mongodb.net/database_name?retryWrites=true&w=majority",
+    "lyrics_enabled": false,
     "nodes": {
         "DEFAULT": {
             "host": "lavalink",

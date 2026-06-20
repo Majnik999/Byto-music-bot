@@ -77,7 +77,9 @@ class Config:
         
         self.token: str = settings.get("token") or os.getenv("TOKEN")
         self.client_id: int = int(settings.get("client_id", 0)) or int(os.getenv("CLIENT_ID"))
-        self.genius_token: str = settings.get("genius_token") or os.getenv("GENIUS_TOKEN")
+        
+        # MongoDB configuration - supports both full URI and separate URL/name
+        self.mongodb_uri: str = settings.get("mongodb_uri") or os.getenv("MONGODB_URI")
         self.mongodb_url: str = settings.get("mongodb_url") or os.getenv("MONGODB_URL")
         self.mongodb_name: str = settings.get("mongodb_name") or os.getenv("MONGODB_NAME")
         
@@ -95,7 +97,8 @@ class Config:
         self.aliases_settings: Dict[str, List[str]] = settings.get("aliases", {})
         self.controller: Dict[str, Dict[str, Any]] = settings.get("default_controller", {})
         self.voice_status_template: str = settings.get("default_voice_status_template", "")
-        self.lyrics_platform: str = settings.get("lyrics_platform", "A_ZLyrics").lower()
+        self.lyrics_enabled: bool = settings.get("lyrics_enabled", False)
+        self.lyrics_platform: str = settings.get("lyrics_platform", "lrclib").lower()
         self.ipc_client: Dict[str, Union[str, bool, int]] = settings.get("ipc_client", {})
         self.playlist_settings: Dict[str, Union[str, int]] = settings.get("playlist_settings", {})
         self.timer_settings: Dict[str, int] = settings.get("timer_settings", {})

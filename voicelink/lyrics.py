@@ -200,18 +200,6 @@ class A_ZLyrics(LyricsPlatform):
             
         return text
 
-class Genius(LyricsPlatform):
-    def __init__(self) -> None:
-        self.module = import_module("lyricsgenius")
-        self.genius = self.module.Genius(Config().genius_token)
-
-    async def get_lyrics(self, title: str, artist: str) -> Optional[dict[str, str]]:
-        song = self.genius.search_song(title=title, artist=artist)
-        if not song:
-            return None
-        
-        return {"default": song.lyrics}
-
 class Lyrist(LyricsPlatform):
     def __init__(self):
         self.base_url: str = "https://lyrist.vercel.app/api/"
@@ -370,7 +358,6 @@ class MusixMatch(LyricsPlatform):
 
 LYRICS_PLATFORMS: dict[str, Type[LyricsPlatform]] = {
     "a_zlyrics": A_ZLyrics,
-    "genius": Genius,
     "lyrist": Lyrist,
     "lrclib": Lrclib,
     "musixmatch": MusixMatch
