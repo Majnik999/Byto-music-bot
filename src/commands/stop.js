@@ -1,16 +1,51 @@
-import { SlashCommandBuilder } from "discord.js";
-import { textChannelByGuildId } from "../utils/store.js";
-import { disableLyricsOverlay } from "../v2/ui/lyricsOverlay.js";
-import { v2ReplyError, v2PublicEmojiMessage } from "../v2/ui/containers.js";
+import { SlashCommandBuilder } from 'discord.js';
 
 export default {
-  data: new SlashCommandBuilder().setName("stop").setDescription("Stop playback and disconnect"),
-  async execute(interaction, client, manager) {
-    const player = manager.get(interaction.guildId);
-    if (!player) return interaction.reply(v2ReplyError("Nothing to stop."));
-    textChannelByGuildId.delete(interaction.guildId);
-    await disableLyricsOverlay({ guildId: interaction.guildId, client }).catch(() => {});
-    await player.destroy();
-    return interaction.reply(v2PublicEmojiMessage("stop", "Stopped and disconnected."));
+  data: new SlashCommandBuilder()
+    .setName('stop')
+    .setDescription('Stop playback and clear the queue'),
+
+  async execute(interaction, client) {
+    const queue = client.player.nodes.get(interaction.guildId);
+
+    if (!queue || !queue.isPlaying()) {
+      return interaction.reply({
+        embeds: [{
+          color: 0xff0000,
+          description: '❌ Nothing is currently playing!'
+        }],
+        ephemeral: true
+      });
+    }
+
+    const member = interaction.member;
+    if (!member.voice.channelId) {
+      return interaction.reply({
+        embeds: [{
+          color: 0xff0000,
+          description: '❌ You need to be in a voice channel!'
+        }],
+        ephemeral: true
+      });
+    }
+
+    if (queue.channel.id !== member.voice.channelId) {
+      return interaction.reply({
+        embeds: [{
+          color: 0xff0000,
+          description: '❌ You need to be in the same voice channel as me!'
+        }],
+        ephemeral: true
+      });
+    }
+
+    queue.delete();
+
+    return interaction.reply({
+      embeds: [{
+        color: 0xff0000,
+        description: '⏹️ Stopped playback and cleared the queue!'
+      }]
+    });
   }
 };

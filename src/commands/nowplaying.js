@@ -1,15 +1,30 @@
-import { SlashCommandBuilder } from "discord.js";
-import { v2ReplyError, v2ChannelEmbedMessage } from "../v2/ui/containers.js";
-import { createNowPlayingEmbed } from "../v2/ui/embeds.js";
+import { SlashCommandBuilder } from 'discord.js';
+import { createNowPlayingEmbed, createMusicControls } from '../utils/components.js';
 
 export default {
-  data: new SlashCommandBuilder().setName("nowplaying").setDescription("Show the current track"),
-  async execute(interaction, client, manager) {
-    const player = manager.get(interaction.guildId);
-    const track = player?.current;
-    if (!player || !track) return interaction.reply(v2ReplyError("Nothing is playing."));
+  data: new SlashCommandBuilder()
+    .setName('nowplaying')
+    .setDescription('Show the currently playing song'),
 
-    const embed = createNowPlayingEmbed({ track, player });
-    return interaction.reply(v2ChannelEmbedMessage(embed));
+  async execute(interaction, client) {
+    const queue = client.player.nodes.get(interaction.guildId);
+
+    if (!queue || !queue.isPlaying()) {
+      return interaction.reply({
+        embeds: [{
+          color: 0xff0000,
+          description: '❌ Nothing is currently playing!'
+        }],
+        ephemeral: true
+      });
+    }
+
+    const track = queue.currentTrack;
+    const embed = createNowPlayingEmbed(track, queue);
+
+    return interaction.reply({
+      embeds: [embed],
+      components: createMusicControls()
+    });
   }
 };

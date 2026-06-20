@@ -1,27 +1,75 @@
-import { SlashCommandBuilder } from "discord.js";
-import { getEmoji } from "../utils/emoji.js";
-import { v2ReplyError, v2PublicMessage } from "../v2/ui/containers.js";
+import { SlashCommandBuilder } from 'discord.js';
+import { QueueRepeatMode } from 'discord-player';
 
 export default {
   data: new SlashCommandBuilder()
-    .setName("loop")
-    .setDescription("Set loop mode")
-    .addStringOption((o) =>
-      o
-        .setName("mode")
-        .setDescription("Loop mode")
+    .setName('loop')
+    .setDescription('Set loop mode for the queue')
+    .addStringOption(option =>
+      option.setName('mode')
+        .setDescription('Loop mode')
         .setRequired(true)
         .addChoices(
-          { name: "off", value: "none" },
-          { name: "track", value: "track" },
-          { name: "queue", value: "queue" }
+          { name: 'Off', value: 'off' },
+          { name: 'Track', value: 'track' },
+          { name: 'Queue', value: 'queue' }
         )
     ),
-  async execute(interaction, client, manager) {
-    const player = manager.get(interaction.guildId);
-    if (!player) return interaction.reply(v2ReplyError("Nothing is playing."));
-    const mode = interaction.options.getString("mode", true);
-    await player.setLoop(mode);
-    return interaction.reply(v2PublicMessage(`${getEmoji("loop")} Loop set to: ${mode}`));
+
+  async execute(interaction, client) {
+    const queue = client.player.nodes.get(interaction.guildId);
+
+    if (!queue || !queue.isPlaying()) {
+      return interaction.reply({
+        embeds: [{
+          color: 0xff0000,
+          description: '❌ Nothing is currently playing!'
+        }],
+        ephemeral: true
+      });
+    }
+
+    const member = interaction.member;
+    if (!member.voice.channelId) {
+      return interaction.reply({
+        embeds: [{
+          color: 0xff0000,
+          description: '❌ You need to be in a voice channel!'
+        }],
+        ephemeral: true
+      });
+    }
+
+    if (queue.channel.id !== member.voice.channelId) {
+      return interaction.reply({
+        embeds: [{
+          color: 0xff0000,
+          description: '❌ You need to be in the same voice channel as me!'
+        }],
+        ephemeral: true
+      });
+    }
+
+    const mode = interaction.options.getString('mode');
+    const modeMap = {
+      'off': QueueRepeatMode.OFF,
+      'track': QueueRepeatMode.TRACK,
+      'queue': QueueRepeatMode.QUEUE
+    };
+
+    const emoji = {
+      'off': '➡️',
+      'track': '🔂',
+      'queue': '🔁'
+    };
+
+    queue.setRepeatMode(modeMap[mode]);
+
+    return interaction.reply({
+      embeds: [{
+        color: 0x00ffff,
+        description: `${emoji[mode]} Loop mode set to **${mode}**`
+      }]
+    });
   }
 };
