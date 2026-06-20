@@ -68,19 +68,26 @@ export async function onTrackStartUpdateLyrics({ client, manager, player, track 
   const state = overlays.get(player.guildId);
   if (!state) return;
 
-  const lines = await fetchSyncedLyrics({
-    title: cleanTitle(track.info.title),
-    artist: cleanArtist(track.info.author),
-    durationMs: track.info.length
-  });
-  if (!lines) {
-    await disableLyricsOverlay({ guildId: player.guildId, client });
-    return;
-  }
+  try {
+    const lines = await fetchSyncedLyrics({
+      title: cleanTitle(track.info.title),
+      artist: cleanArtist(track.info.author),
+      durationMs: track.info.length
+    });
+    
+    if (!lines) {
+      console.log(`[Lyrics] No synced lyrics found for ${track.info.title}, disabling overlay`);
+      await disableLyricsOverlay({ guildId: player.guildId, client });
+      return;
+    }
 
-  state.trackUri = track.info.uri;
-  state.lines = lines;
-  await tick({ guildId: player.guildId, client, manager, force: true });
+    state.trackUri = track.info.uri;
+    state.lines = lines;
+    await tick({ guildId: player.guildId, client, manager, force: true });
+  } catch (error) {
+    console.error("[Lyrics] Error updating lyrics:", error);
+    await disableLyricsOverlay({ guildId: player.guildId, client });
+  }
 }
 
 export async function disableLyricsOverlay({ guildId, client }) {
@@ -88,40 +95,65 @@ export async function disableLyricsOverlay({ guildId, client }) {
   if (!state) return;
 
   overlays.delete(guildId);
-  if (state.interval) clearInterval(state.interval);
+  
+  if (state.interval) {
+    clearInterval(state.interval);
+    state.interval = null;
+  }
 
-  const channel = await client.channels.fetch(state.channelId).catch(() => null);
-  if (!channel || !channel.isTextBased()) return;
-  const msg = await channel.messages.fetch(state.messageId).catch(() => null);
-  if (msg) await msg.delete().catch(() => {});
+  try {
+    const channel = await client.channels.fetch(state.channelId).catch(() => null);
+    if (!channel || !channel.isTextBased()) return;
+    
+    const msg = await channel.messages.fetch(state.messageId).catch(() => null);
+    if (msg && msg.deletable) {
+      await msg.delete().catch(() => {});
+    }
+  } catch (error) {
+    console.error("[Lyrics] Error cleaning up overlay message:", error);
+  }
 }
 
 async function tick({ guildId, client, manager, force = false }) {
   const state = overlays.get(guildId);
   if (!state) return;
 
-  const player = manager.get(guildId);
-  const track = player?.current;
-  if (!player || !track) {
-    await disableLyricsOverlay({ guildId, client });
-    return;
+  try {
+    const player = manager.get(guildId);
+    const track = player?.current;
+    
+    if (!player || !track) {
+      await disableLyricsOverlay({ guildId, client });
+      return;
+    }
+
+    if (!force && state.trackUri && track.info.uri !== state.trackUri) return;
+
+    const channel = await client.channels.fetch(state.channelId).catch(() => null);
+    if (!channel || !channel.isTextBased()) {
+      await disableLyricsOverlay({ guildId, client });
+      return;
+    }
+    
+    const msg = await channel.messages.fetch(state.messageId).catch(() => null);
+    if (!msg) {
+      await disableLyricsOverlay({ guildId, client });
+      return;
+    }
+
+    const embed = buildLyricsEmbed({
+      track,
+      player,
+      lines: state.lines,
+      positionMs: player.position
+    });
+
+    await msg.edit(v2ChannelEmbedMessage(embed)).catch((error) => {
+      console.error("[Lyrics] Error updating lyrics message:", error);
+    });
+  } catch (error) {
+    console.error("[Lyrics] Error in tick:", error);
   }
-
-  if (!force && state.trackUri && track.info.uri !== state.trackUri) return;
-
-  const channel = await client.channels.fetch(state.channelId).catch(() => null);
-  if (!channel || !channel.isTextBased()) return;
-  const msg = await channel.messages.fetch(state.messageId).catch(() => null);
-  if (!msg) return;
-
-  const embed = buildLyricsEmbed({
-    track,
-    player,
-    lines: state.lines,
-    positionMs: player.position
-  });
-
-  await msg.edit(v2ChannelEmbedMessage(embed)).catch(() => {});
 }
 
 function buildLyricsEmbed({ track, player, lines, positionMs }) {

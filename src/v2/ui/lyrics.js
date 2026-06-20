@@ -1,27 +1,39 @@
 export async function fetchSyncedLyrics({ title, artist, durationMs }) {
   if (!title || !artist) return null;
 
-  const url = new URL("https://lrclib.net/api/get");
-  url.searchParams.set("track_name", title);
-  url.searchParams.set("artist_name", artist);
-  if (Number.isFinite(durationMs) && durationMs > 0) {
-    url.searchParams.set("duration", String(Math.round(durationMs / 1000)));
-  }
-
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent": "MyMusic/2.0 (+https://example.com)"
+  try {
+    const url = new URL("https://lrclib.net/api/get");
+    url.searchParams.set("track_name", title);
+    url.searchParams.set("artist_name", artist);
+    if (Number.isFinite(durationMs) && durationMs > 0) {
+      url.searchParams.set("duration", String(Math.round(durationMs / 1000)));
     }
-  }).catch(() => null);
-  if (!res || !res.ok) return null;
 
-  const json = await res.json().catch(() => null);
-  const synced = typeof json?.syncedLyrics === "string" ? json.syncedLyrics : null;
-  if (!synced) return null;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
 
-  const lines = parseLrc(synced);
-  if (!lines.length) return null;
-  return lines;
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "MyMusic/2.0 (+https://example.com)"
+      },
+      signal: controller.signal
+    }).catch(() => null);
+    
+    clearTimeout(timeoutId);
+    
+    if (!res || !res.ok) return null;
+
+    const json = await res.json().catch(() => null);
+    const synced = typeof json?.syncedLyrics === "string" ? json.syncedLyrics : null;
+    if (!synced) return null;
+
+    const lines = parseLrc(synced);
+    if (!lines.length) return null;
+    return lines;
+  } catch (error) {
+    console.error("[Lyrics] Error fetching synced lyrics:", error);
+    return null;
+  }
 }
 
 export function parseLrc(lrc) {

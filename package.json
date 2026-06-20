@@ -1,12 +1,29 @@
 {
   "name": "mymusic",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "description": "A feature-rich Discord music bot with Lavalink, supporting multiple sources and synced lyrics",
   "private": true,
   "type": "module",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "dev": "node --watch src/index.js"
+    "dev": "node --watch src/index.js",
+    "audit": "npm audit",
+    "audit-fix": "npm audit fix"
+  },
+  "keywords": [
+    "discord",
+    "music",
+    "bot",
+    "lavalink",
+    "lyrics",
+    "youtube",
+    "spotify"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
   },
   "dependencies": {
     "devcodes-lavalink": "^1.0.11",
