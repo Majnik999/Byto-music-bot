@@ -51,7 +51,7 @@ from .objects import Track, Playlist
 from .filters import Filter, Filters
 from .enums import SearchType, LoopType, RequestMethod
 from .events import VoicelinkEvent, TrackEndEvent, TrackStartEvent, TrackExceptionEvent
-from .exceptions import VoicelinkException, FilterInvalidArgument, TrackInvalidPosition, FilterTagAlreadyInUse, DuplicateTrack
+from .exceptions import VoicelinkException, FilterInvalidArgument, TrackInvalidPosition, FilterTagAlreadyInUse, DuplicateTrack, NodeNotAvailable
 from .placeholders import PlayerPlaceholder
 from .queue import Queue, QUEUE_TYPES
 from .mongodb import MongoDBHandler
@@ -319,9 +319,33 @@ class Player(VoiceProtocol):
         return PlayerPlaceholder.build_embed(embed_form, self._ph)
 
     async def send(self, method: RequestMethod, query: str = None, data: Union[Dict, str] = {}) -> Dict:
-        """Sends an HTTP request to the node with the given method, query, and data."""
-        uri: str = f"sessions/{self._node._session_id}/players/{self._guild.id}" + (f"?{query}" if query else "")
-        return await self._node.send(method, query=uri, data=data)
+        """Sends an HTTP request to the node with the given method, query, and data.
+
+        Ensures the node has a valid session id before issuing session-scoped requests.
+        """
+        node = self._node
+
+        if not node._available:
+            raise NodeNotAvailable(f"The node '{node._identifier}' is unavailable.")
+
+        # If the request targets the sessions API, make sure the node session id is available.
+        # Wait briefly for the node to become ready to avoid sending malformed requests.
+        if node._session_id is None:
+            total_wait = 0.0
+            wait_step = 0.1
+            timeout = 5.0
+            while node._session_id is None and total_wait < timeout:
+                await asyncio.sleep(wait_step)
+                total_wait += wait_step
+
+            if node._session_id is None:
+                self._logger.warning(
+                    f"Node '{node._identifier}' session id not yet available; aborting REST request"
+                )
+                raise NodeNotAvailable(f"The node '{node._identifier}' has no session id yet.")
+
+        uri: str = f"sessions/{node._session_id}/players/{self._guild.id}" + (f"?{query}" if query else "")
+        return await node.send(method, query=uri, data=data)
         
     async def _update_state(self, data: dict) -> None:
         """Updates the player's state based on the provided data."""

@@ -253,19 +253,28 @@ class Node:
             raise NodeNotAvailable(f"The node '{self._identifier}' is unavailable.")
         
         uri: str = f"{self._rest_uri}/{NODE_VERSION}/{query}"
-        async with self._session.request(
-            method=method.value,
-            url=uri,
-            headers={"Authorization": self._password},
-            json=data
-        ) as resp:
-            if resp.status >= 300:
-                raise NodeException(f"Getting errors from Lavalink REST api")
-            
-            if method == RequestMethod.DELETE:
-                return await resp.json(content_type=None)
+        try:
+            async with self._session.request(
+                method=method.value,
+                url=uri,
+                headers=self._headers,
+                json=data
+            ) as resp:
+                # Provide richer error information for easier debugging
+                if resp.status >= 300:
+                    try:
+                        body = await resp.json(content_type=None)
+                    except Exception:
+                        body = await resp.text()
+                    raise NodeException(f"Lavalink REST API error {resp.status}: {body}")
 
-            return await resp.json()
+                if method == RequestMethod.DELETE:
+                    return await resp.json(content_type=None)
+
+                return await resp.json()
+        except aiohttp.ClientError as e:
+            # Network-level errors
+            raise NodeException(f"Failed to reach Lavalink REST API for node '{self._identifier}': {e}")
 
     async def connect(self) -> Node:
         """Initiates a connection with a Lavalink node and adds it to the node pool."""

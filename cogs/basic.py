@@ -140,9 +140,16 @@ class Basic(commands.Cog):
             return await send_localized_message(ctx, "player.errors.noTrackFound")
 
         try:
+            # Proper playlist object returned by Lavalink
             if isinstance(tracks, voicelink.Playlist):
                 index = await player.add_track(tracks.tracks, start_time=format_to_ms(start), end_time=format_to_ms(end))
                 await send_localized_message(ctx, "player.playback.playlistLoad", tracks.name, index)
+
+            # Some Lavalink setups may return a list of tracks for playlist URLs
+            elif isinstance(tracks, list) and len(tracks) > 1 and voicelink.pool.URL_REGEX.match(query) and ("list=" in query or "/playlist" in query or "spotify.com/playlist" in query):
+                index = await player.add_track(tracks, start_time=format_to_ms(start), end_time=format_to_ms(end))
+                await send_localized_message(ctx, "player.playback.playlistLoad", "Playlist", index)
+
             else:
                 position = await player.add_track(tracks[0], start_time=format_to_ms(start), end_time=format_to_ms(end))
                 texts = await LangHandler.get_lang(ctx.guild.id, "common.status.live", "player.playback.trackLoadPos", "player.playback.trackLoad")
@@ -190,6 +197,11 @@ class Basic(commands.Cog):
             if isinstance(tracks, voicelink.Playlist):
                 index = await player.add_track(tracks.tracks)
                 await send_localized_message(interaction, "player.playback.playlistLoad", tracks.name, index)
+
+            elif isinstance(tracks, list) and len(tracks) > 1 and voicelink.pool.URL_REGEX.match(query) and ("list=" in query or "/playlist" in query or "spotify.com/playlist" in query):
+                index = await player.add_track(tracks)
+                await send_localized_message(interaction, "player.playback.playlistLoad", "Playlist", index)
+
             else:
                 position = await player.add_track(tracks[0])
                 texts = await LangHandler.get_lang(interaction.guild.id, "common.status.live", "player.playback.trackLoadPos", "player.playback.trackLoad")
@@ -286,6 +298,11 @@ class Basic(commands.Cog):
             if isinstance(tracks, voicelink.Playlist):
                 index = await player.add_track(tracks.tracks, start_time=format_to_ms(start), end_time=format_to_ms(end), at_front=True)
                 await send_localized_message(ctx, "player.playback.playlistLoad", tracks.name, index)
+
+            elif isinstance(tracks, list) and len(tracks) > 1 and voicelink.pool.URL_REGEX.match(query) and ("list=" in query or "/playlist" in query or "spotify.com/playlist" in query):
+                index = await player.add_track(tracks, start_time=format_to_ms(start), end_time=format_to_ms(end), at_front=True)
+                await send_localized_message(ctx, "player.playback.playlistLoad", "Playlist", index)
+
             else:
                 position = await player.add_track(tracks[0], start_time=format_to_ms(start), end_time=format_to_ms(end), at_front=True)
                 texts = await LangHandler.get_lang(ctx.guild.id, "common.status.live", "player.playback.trackLoadPos", "player.playback.trackLoad")
@@ -330,6 +347,11 @@ class Basic(commands.Cog):
             if isinstance(tracks, voicelink.Playlist):
                 index = await player.add_track(tracks.tracks, start_time=format_to_ms(start), end_time=format_to_ms(end), at_front=True)
                 await send_localized_message(ctx, "player.playback.playlistLoad", tracks.name, index)
+
+            elif isinstance(tracks, list) and len(tracks) > 1 and voicelink.pool.URL_REGEX.match(query) and ("list=" in query or "/playlist" in query or "spotify.com/playlist" in query):
+                index = await player.add_track(tracks, start_time=format_to_ms(start), end_time=format_to_ms(end), at_front=True)
+                await send_localized_message(ctx, "player.playback.playlistLoad", "Playlist", index)
+
             else:
                 texts = await LangHandler.get_lang(ctx.guild.id, "common.status.live", "player.playback.trackLoad")
                 await player.add_track(tracks[0], start_time=format_to_ms(start), end_time=format_to_ms(end), at_front=True)
